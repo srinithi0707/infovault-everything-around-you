@@ -1,0 +1,157 @@
+{
+  "entities": {
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized InfoVault portal administrator roster record for RBAC.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["super_admin", "release_manager", "moderator"] },
+        "label": { "type": "string", "enum": ["Admin One", "Admin Two", "Admin Three"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "role", "label", "createdAt", "updatedAt"]
+    },
+    "AppRelease": {
+      "title": "AppRelease",
+      "description": "Android APK release metadata. Actual binaries are stored securely on server object/disk storage.",
+      "type": "object",
+      "properties": {
+        "version": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9._\\-]+$" },
+        "releaseNotes": { "type": "string", "maxLength": 2000 },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 180 },
+        "fileSizeBytes": { "type": "integer" },
+        "fileSizeLabel": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "minAndroidVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "releaseDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "sha256": { "type": "string", "maxLength": 128 },
+        "isPublished": { "type": "boolean" },
+        "isLatest": { "type": "boolean" },
+        "playStoreStatus": { "type": "string", "enum": ["coming_soon", "published"] },
+        "downloadCount": { "type": "integer" },
+        "uploadedBy": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["version", "releaseNotes", "fileName", "fileSizeBytes", "fileSizeLabel", "minAndroidVersion", "releaseDate", "sha256", "isPublished", "isLatest", "playStoreStatus", "downloadCount", "uploadedBy", "createdAt", "updatedAt"]
+    },
+    "DownloadStatistic": {
+      "title": "DownloadStatistic",
+      "description": "Session-deduplicated APK download event record.",
+      "type": "object",
+      "properties": {
+        "releaseId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "version": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "sessionId": { "type": "string", "minLength": 8, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "maxLength": 60 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["releaseId", "version", "sessionId", "platform", "createdAt"]
+    },
+    "Review": {
+      "title": "Review",
+      "description": "User-submitted InfoVault review requiring admin approval before public display.",
+      "type": "object",
+      "properties": {
+        "userName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string", "minLength": 10, "maxLength": 1200 },
+        "profileImageUrl": { "type": "string", "maxLength": 500 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "displayDate": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userName", "rating", "comment", "status", "displayDate", "createdAt", "updatedAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Private user inquiry submitted via the official Contact Us form.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": { "type": "string", "format": "email", "minLength": 5, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "subject": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 10, "maxLength": 2500 },
+        "isRead": { "type": "boolean" },
+        "adminNote": { "type": "string", "maxLength": 1000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "phone", "subject", "message", "isRead", "createdAt", "updatedAt"]
+    },
+    "UpcomingUpdate": {
+      "title": "UpcomingUpdate",
+      "description": "Planned future feature card manageable from the Admin Dashboard.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 60 },
+        "summary": { "type": "string", "minLength": 5, "maxLength": 400 },
+        "features": { "type": "array", "maxLength": 10 },
+        "statusLabel": { "type": "string", "enum": ["Planned", "In Development", "Coming Soon"] },
+        "isFreeUpdate": { "type": "boolean" },
+        "sortOrder": { "type": "integer" },
+        "isVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "summary", "features", "statusLabel", "isFreeUpdate", "sortOrder", "isVisible", "createdAt", "updatedAt"]
+    },
+    "WebsiteSettings": {
+      "title": "WebsiteSettings",
+      "description": "Configurable public settings for official contact channels, announcements, and store links.",
+      "type": "object",
+      "properties": {
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "whatsappNumber": { "type": "string", "maxLength": 40 },
+        "companyName": { "type": "string", "maxLength": 120 },
+        "companyLocation": { "type": "string", "maxLength": 200 },
+        "supportHours": { "type": "string", "maxLength": 120 },
+        "announcementBanner": { "type": "string", "maxLength": 300 },
+        "playStoreStatus": { "type": "string", "enum": ["coming_soon", "published"] },
+        "playStoreUrl": { "type": "string", "maxLength": 500 },
+        "instagramUrl": { "type": "string", "maxLength": 500 },
+        "youtubeUrl": { "type": "string", "maxLength": 500 },
+        "linkedinUrl": { "type": "string", "maxLength": 500 },
+        "xUrl": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["contactEmail", "whatsappNumber", "companyName", "companyLocation", "supportHours", "announcementBanner", "playStoreStatus", "playStoreUrl", "instagramUrl", "youtubeUrl", "linkedinUrl", "xUrl", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin roster for InfoVault portal RBAC."
+    },
+    "/app_releases/{releaseId}": {
+      "schema": { "$ref": "#/entities/AppRelease" },
+      "description": "Android APK release metadata records (binaries stored securely on backend storage)."
+    },
+    "/download_statistics/{statId}": {
+      "schema": { "$ref": "#/entities/DownloadStatistic" },
+      "description": "Session-deduplicated APK download statistics."
+    },
+    "/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/Review" },
+      "description": "User reviews with moderation status (pending/approved/rejected)."
+    },
+    "/contact_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Private contact form submissions visible only to administrators."
+    },
+    "/upcoming_updates/{updateId}": {
+      "schema": { "$ref": "#/entities/UpcomingUpdate" },
+      "description": "Planned upcoming updates displayed on the public roadmap."
+    },
+    "/website_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WebsiteSettings" },
+      "description": "Official portal settings document keyed by 'portal'."
+    }
+  }
+}

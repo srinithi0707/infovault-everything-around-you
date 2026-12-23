@@ -1,0 +1,219 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'karunyadevaranjani143@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (isEmailVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isSafeOptionalHttpsUrl(val) {
+      return val is string && val.size() <= 500 && (val == '' || val.matches('^https://.*'));
+    }
+
+    function isSimpleEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 160 && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    // Validation Blueprints
+    function isValidAdminUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'label', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'label', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && isSimpleEmail(data.email)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['super_admin', 'release_manager', 'moderator']
+        && data.label in ['Admin One', 'Admin Two', 'Admin Three']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAppRelease(data) {
+      return data.keys().hasAll(['version', 'releaseNotes', 'fileName', 'fileSizeBytes', 'fileSizeLabel', 'minAndroidVersion', 'releaseDate', 'sha256', 'isPublished', 'isLatest', 'playStoreStatus', 'downloadCount', 'uploadedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['version', 'releaseNotes', 'fileName', 'fileSizeBytes', 'fileSizeLabel', 'minAndroidVersion', 'releaseDate', 'sha256', 'isPublished', 'isLatest', 'playStoreStatus', 'downloadCount', 'uploadedBy', 'createdAt', 'updatedAt'])
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 40 && data.version.matches('^[a-zA-Z0-9._\\-]+$')
+        && data.releaseNotes is string && data.releaseNotes.size() <= 2000
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 524288000
+        && data.fileSizeLabel is string && data.fileSizeLabel.size() >= 1 && data.fileSizeLabel.size() <= 40
+        && data.minAndroidVersion is string && data.minAndroidVersion.size() >= 1 && data.minAndroidVersion.size() <= 40
+        && data.releaseDate is string && data.releaseDate.size() >= 1 && data.releaseDate.size() <= 40
+        && data.sha256 is string && data.sha256.size() <= 128
+        && data.isPublished is bool
+        && data.isLatest is bool
+        && data.playStoreStatus in ['coming_soon', 'published']
+        && data.downloadCount is int && data.downloadCount >= 0
+        && data.uploadedBy is string && data.uploadedBy.size() >= 1 && data.uploadedBy.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDownloadStat(data) {
+      return data.keys().hasAll(['releaseId', 'version', 'sessionId', 'platform', 'createdAt'])
+        && data.keys().hasOnly(['releaseId', 'version', 'sessionId', 'platform', 'createdAt'])
+        && isValidId(data.releaseId)
+        && data.version is string && data.version.size() >= 1 && data.version.size() <= 40
+        && data.sessionId is string && data.sessionId.size() >= 8 && data.sessionId.size() <= 128 && data.sessionId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 60
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReview(data) {
+      return data.keys().hasAll(['userName', 'rating', 'comment', 'status', 'displayDate', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userName', 'rating', 'comment', 'profileImageUrl', 'status', 'displayDate', 'createdAt', 'updatedAt'])
+        && data.userName is string && data.userName.size() >= 2 && data.userName.size() <= 80
+        && data.rating is int && data.rating >= 1 && data.rating <= 5
+        && data.comment is string && data.comment.size() >= 10 && data.comment.size() <= 1200
+        && (!('profileImageUrl' in data) || isSafeOptionalHttpsUrl(data.profileImageUrl))
+        && data.status in ['pending', 'approved', 'rejected']
+        && data.displayDate is string && data.displayDate.size() >= 1 && data.displayDate.size() <= 40
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'phone', 'subject', 'message', 'isRead', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'email', 'phone', 'subject', 'message', 'isRead', 'adminNote', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && isSimpleEmail(data.email)
+        && data.phone is string && data.phone.size() <= 30
+        && data.subject is string && data.subject.size() >= 2 && data.subject.size() <= 140
+        && data.message is string && data.message.size() >= 10 && data.message.size() <= 2500
+        && data.isRead is bool
+        && (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 1000))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUpcomingUpdate(data) {
+      return data.keys().hasAll(['title', 'category', 'summary', 'features', 'statusLabel', 'isFreeUpdate', 'sortOrder', 'isVisible', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'summary', 'features', 'statusLabel', 'isFreeUpdate', 'sortOrder', 'isVisible', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 100
+        && data.category is string && data.category.size() >= 2 && data.category.size() <= 60
+        && data.summary is string && data.summary.size() >= 5 && data.summary.size() <= 400
+        && data.features is list && data.features.size() >= 1 && data.features.size() <= 10 && data.features[0] is string
+        && data.statusLabel in ['Planned', 'In Development', 'Coming Soon']
+        && data.isFreeUpdate is bool
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 999
+        && data.isVisible is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWebsiteSettings(data) {
+      return data.keys().hasAll(['contactEmail', 'whatsappNumber', 'companyName', 'companyLocation', 'supportHours', 'announcementBanner', 'playStoreStatus', 'playStoreUrl', 'instagramUrl', 'youtubeUrl', 'linkedinUrl', 'xUrl', 'updatedAt'])
+        && data.keys().hasOnly(['contactEmail', 'whatsappNumber', 'companyName', 'companyLocation', 'supportHours', 'announcementBanner', 'playStoreStatus', 'playStoreUrl', 'instagramUrl', 'youtubeUrl', 'linkedinUrl', 'xUrl', 'updatedAt'])
+        && (data.contactEmail == '' || isSimpleEmail(data.contactEmail))
+        && data.whatsappNumber is string && data.whatsappNumber.size() <= 40
+        && data.companyName is string && data.companyName.size() <= 120
+        && data.companyLocation is string && data.companyLocation.size() <= 200
+        && data.supportHours is string && data.supportHours.size() <= 120
+        && data.announcementBanner is string && data.announcementBanner.size() <= 300
+        && data.playStoreStatus in ['coming_soon', 'published']
+        && isSafeOptionalHttpsUrl(data.playStoreUrl)
+        && isSafeOptionalHttpsUrl(data.instagramUrl)
+        && isSafeOptionalHttpsUrl(data.youtubeUrl)
+        && isSafeOptionalHttpsUrl(data.linkedinUrl)
+        && isSafeOptionalHttpsUrl(data.xUrl)
+        && data.updatedAt is timestamp;
+    }
+
+    // 1. Admin Roster (Strictly isolated)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isSignedIn() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminId) && isValidAdminUser(incoming()) && incoming().uid == adminId && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidAdminUser(incoming()) && isAdmin() && isValidId(adminId) && incoming().uid == existing().uid && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'role', 'label', 'updatedAt']);
+      allow delete: if isBootstrapAdmin() && isValidId(adminId);
+    }
+
+    // 2. App Releases (Metadata only; APK binaries live on secure backend storage)
+    match /app_releases/{releaseId} {
+      allow get: if isValidId(releaseId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isAdmin() && isValidId(releaseId) && isValidAppRelease(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidAppRelease(incoming()) && isValidId(releaseId) && isAdmin() && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['version', 'releaseNotes', 'fileName', 'fileSizeBytes', 'fileSizeLabel', 'minAndroidVersion', 'releaseDate', 'sha256', 'isPublished', 'isLatest', 'playStoreStatus', 'downloadCount', 'uploadedBy', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(releaseId);
+    }
+
+    // 3. Download Statistics (Public append-only, admin read/delete)
+    match /download_statistics/{statId} {
+      allow get: if isValidId(statId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(statId) && isValidDownloadStat(incoming()) && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(statId);
+    }
+
+    // 4. Reviews (Public submit as pending, public read approved only, admin moderate)
+    match /reviews/{reviewId} {
+      allow get: if isValidId(reviewId) && (existing().status == 'approved' || isAdmin());
+      allow list: if existing().status == 'approved' || isAdmin();
+      allow create: if isValidId(reviewId) && isValidReview(incoming()) && incoming().status == 'pending' && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidReview(incoming()) && isValidId(reviewId) && isAdmin() && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'userName', 'comment', 'rating', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(reviewId);
+    }
+
+    // 5. Contact Messages (Strict PII Isolation: public create only, admin read/update/delete)
+    match /contact_messages/{messageId} {
+      allow get: if isValidId(messageId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(messageId) && isValidContactMessage(incoming()) && incoming().isRead == false && !('adminNote' in incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidContactMessage(incoming()) && isValidId(messageId) && isAdmin() && incoming().createdAt == existing().createdAt && incoming().email == existing().email && incoming().message == existing().message && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'adminNote', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(messageId);
+    }
+
+    // 6. Upcoming Updates (Public read visible items, admin full CRUD)
+    match /upcoming_updates/{updateId} {
+      allow get: if isValidId(updateId) && (existing().isVisible == true || isAdmin());
+      allow list: if existing().isVisible == true || isAdmin();
+      allow create: if isAdmin() && isValidId(updateId) && isValidUpcomingUpdate(incoming()) && incoming().createdAt == request.time && incoming().updatedAt == request.time;
+      allow update: if isValidUpcomingUpdate(incoming()) && isValidId(updateId) && isAdmin() && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'summary', 'features', 'statusLabel', 'isFreeUpdate', 'sortOrder', 'isVisible', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(updateId);
+    }
+
+    // 7. Website Settings (Single public 'portal' document, admin write)
+    match /website_settings/{settingId} {
+      allow get: if isValidId(settingId) && (settingId == 'portal' || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin() && settingId == 'portal' && isValidWebsiteSettings(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidWebsiteSettings(incoming()) && isAdmin() && settingId == 'portal' && incoming().updatedAt == request.time && incoming().diff(existing()).affectedKeys().hasOnly(['contactEmail', 'whatsappNumber', 'companyName', 'companyLocation', 'supportHours', 'announcementBanner', 'playStoreStatus', 'playStoreUrl', 'instagramUrl', 'youtubeUrl', 'linkedinUrl', 'xUrl', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // 8. Connectivity check path
+    match /test/connection {
+      allow read, write: if false;
+    }
+  }
+}
